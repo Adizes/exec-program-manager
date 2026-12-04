@@ -640,27 +640,86 @@ function conversationModal(ctx, c) {
 
 function emailComposer(ctx, preselected, defaultTemplate) {
   var M = ctx.M, C = ctx.C, T = S.boot.emailTemplates || {};
-  var lang = C.cohort.language === 'es' ? 'es' : 'en';
+  var lang = C.cohort.language === 'es' ? 'es' : 'en', langName = lang === 'es' ? 'Spanish' : 'English';
+  var saved = function () { return S.boot.savedTemplates || []; };
   var keys = Object.keys(T).filter(function (k) { return T[k].to === 'learner' && k !== 'progressReport'; });
-  var tpl = selectEl(keys.map(function (k) { return { value: k, label: T[k].label + (T[k][lang] && T[k][lang].pending ? ' (text pending)' : '') }; }), defaultTemplate || 'custom');
+  var tpl = h('select.epm-input', { 'aria-label': 'Template' });
+  function fillOptions(value) {
+    clear(tpl);
+    tpl.appendChild(h('optgroup', { label: 'Program emails' }, keys.map(function (k) {
+      return h('option', { value: k }, T[k].label + (T[k][lang] && T[k][lang].pending ? ' (text pending)' : ''));
+    })));
+    var mine = saved().filter(function (t) { return t.lang === lang; }), other = saved().filter(function (t) { return t.lang !== lang; });
+    if (mine.length) tpl.appendChild(h('optgroup', { label: 'Saved templates' }, mine.map(function (t) { return h('option', { value: 'saved:' + t.id }, t.name); })));
+    if (other.length) tpl.appendChild(h('optgroup', { label: 'Saved templates in ' + (lang === 'es' ? 'English' : 'Spanish') }, other.map(function (t) { return h('option', { value: 'saved:' + t.id }, t.name); })));
+    tpl.value = value;
+    if (tpl.value !== value) tpl.value = 'custom';
+  }
   var blk = selectEl(C.blocks.filter(function (b) { return b.kind === 'course'; }).map(function (b) { return { value: b.id, label: blockLabel(b) }; }), '');
   var blkField = field('Module', blk);
-  var subject = inputEl(''), body = textareaEl('', { rows: 7 });
+  var subject = inputEl(''), body = textareaEl('', { rows: 8 });
   var picker = learnerPicker(M, preselected || [], true);
   var note = h('p.epm-small.epm-muted');
-  function sync() {
-    var k = tpl.value, t = T[k] && T[k][lang];
-    blkField.style.display = k === 'moduleFeedback' ? '' : 'none';
-    var custom = k === 'custom';
-    subject.readOnly = !custom; body.readOnly = !custom;
-    subject.value = t ? t.subject : ''; body.value = t ? t.body : '';
-    note.textContent = custom ? 'Use {first} for the first name. Write it in ' + (lang === 'es' ? 'Spanish' : 'English') + ', the cohort language.' :
-      (t && t.pending ? 'This template still has placeholder text — write it in Settings → Email templates.' : 'Template in ' + (lang === 'es' ? 'Spanish' : 'English') + ' (edit it in Settings → Email templates). The placeholders and personal links are filled in for each learner.');
+  var current = function () { var v = tpl.value; return v.indexOf('saved:') === 0 ? saved().find(function (t) { return 'saved:' + t.id === v; }) : null; };
+  var isFree = function () { return tpl.value === 'custom' || !!current(); };
+  var changed = function () { var t = current(); return !!t && (subject.value !== t.subject || body.value !== t.body); };
+  // template tools: save as new · update · delete
+  var saveNewBtn = btn('Save as template', { icon: 'plus', kind: 'ghost' }, function () { saveDialog(null); });
+  var updateBtn = btn('Update template', { icon: 'check', kind: 'ghost' }, function () {
+    var t = current(); if (!t) return;
+    api('mtpl.save', { template: { id: t.id, name: t.name, lang: t.lang, category: t.category, subject: subject.value, body: body.value } })
+      .then(function (r) { S.boot.savedTemplates = r.savedTemplates; toast('“' + t.name + '” updated'); tools(); }).catch(fail);
+  });
+  var deleteBtn = btn('Delete template', { icon: 'trash', kind: 'danger-ghost' }, function () {
+    var t = current(); if (!t) return;
+    confirmBox('Delete the template “' + t.name + '”?', 'Only the saved template is deleted. Emails already sent stay in Conversations.', 'Delete', true).then(function (ok) {
+      if (!ok) return;
+      api('mtpl.delete', { id: t.id }).then(function (r) { S.boot.savedTemplates = r.savedTemplates; fillOptions('custom'); sync(); toast('Template deleted'); }).catch(fail);
+    });
+  });
+  var toolbar = h('.epm-actions.epm-tpl-tools');
+  function tools() {
+    clear(toolbar);
+    if (!isFree()) return;
+    if (current()) { if (changed()) toolbar.appendChild(updateBtn); toolbar.appendChild(saveNewBtn); toolbar.appendChild(deleteBtn); }
+    else toolbar.appendChild(saveNewBtn);
+    saveNewBtn.querySelector('span') && (saveNewBtn.lastChild.textContent = current() ? 'Save as new template' : 'Save as template');
   }
+  function saveDialog() {
+    if (!subject.value.trim() || !body.value.trim()) return toast('Write a subject and a message first', 'error');
+    var t = current();
+    var name = inputEl(t ? t.name + ' (copy)' : subject.value.trim().slice(0, 80), { maxlength: '80' });
+    var cat = selectEl(S.boot.options.categories, t ? t.category : 'Other');
+    var d = modal('Save as template', [field('Template name', name, 'Shown in the Template list of every cohort in ' + langName + '.'), field('Conversation category', cat, 'Used when the email is logged in Conversations.'),
+      h('p.epm-small.epm-muted', 'Saves the subject and message as they are now. {first} and {cohort} are filled in for each learner.')], {
+      footer: [btn('Cancel', { kind: 'ghost' }, function () { d.close(); }), btn('Save template', { kind: 'primary' }, function () {
+        api('mtpl.save', { template: { name: name.value, lang: lang, category: cat.value, subject: subject.value, body: body.value } }).then(function (r) {
+          S.boot.savedTemplates = r.savedTemplates; d.close(); fillOptions('saved:' + r.id); sync(); toast('Template saved');
+        }).catch(fail);
+      })],
+    });
+  }
+  function sync() {
+    var k = tpl.value, saved_ = current(), t = T[k] && T[k][lang];
+    blkField.style.display = k === 'moduleFeedback' ? '' : 'none';
+    subject.readOnly = !isFree(); body.readOnly = !isFree();
+    if (saved_) { subject.value = saved_.subject; body.value = saved_.body; }
+    else { subject.value = t ? t.subject : ''; body.value = t ? t.body : ''; }
+    note.textContent = saved_ ? 'Saved template' + (saved_.lang !== lang ? ' written in ' + (saved_.lang === 'es' ? 'Spanish' : 'English') + ': this cohort’s language is ' + langName + '.' : '. You can adjust the text before sending; {first} and {cohort} are filled in for each learner.') :
+      k === 'custom' ? 'Use {first} for the first name and {cohort} for the cohort. Write it in ' + langName + ', the cohort language.' :
+      (t && t.pending ? 'This template still has placeholder text — write it in Settings → Email templates.' : 'Template in ' + langName + ' (edit it in Settings → Email templates). The placeholders and personal links are filled in for each learner.');
+    tools();
+  }
+  fillOptions(defaultTemplate || 'custom');
   tpl.addEventListener('change', sync);
+  subject.addEventListener('input', tools); body.addEventListener('input', tools);
   sync();
-  var payload = function (emails, test) { return { cohortId: ctx.id, template: tpl.value, blockId: blk.value, emails: emails, subject: tpl.value === 'custom' ? subject.value : null, body: tpl.value === 'custom' ? body.value : null, test: test }; };
-  var m = modal('Send email · ' + C.cohort.name, [h('.epm-row2', field('Template', tpl), blkField), field('Recipients', picker), field('Subject', subject), field('Message', body), note,
+  var payload = function (emails, test) {
+    var free = isFree(), t = current();
+    return { cohortId: ctx.id, template: free ? 'custom' : tpl.value, blockId: blk.value, emails: emails, subject: free ? subject.value : null, body: free ? body.value : null,
+      category: t ? t.category : null, test: test };
+  };
+  var m = modal('Send email · ' + C.cohort.name, [h('.epm-row2', field('Template', tpl), blkField), field('Recipients', picker), field('Subject', subject), field('Message', body), note, toolbar,
     h('p.epm-small.epm-muted', 'Sent from execprogram@adizes.com. Each email is logged in Conversations (Via: Email).')], {
     wide: true,
     footer: [testBtn(function () {
@@ -670,7 +729,7 @@ function emailComposer(ctx, preselected, defaultTemplate) {
     }), h('.epm-spacer'), btn('Cancel', { kind: 'ghost' }, function () { m.close(); }), btn('Send', { kind: 'primary', icon: 'mail' }, function () {
       var emails = picker.getValues();
       if (!emails.length) return toast('Choose at least one recipient', 'error');
-      if (tpl.value === 'custom' && (!subject.value.trim() || !body.value.trim())) return toast('Write a subject and a message', 'error');
+      if (isFree() && (!subject.value.trim() || !body.value.trim())) return toast('Write a subject and a message', 'error');
       confirmBox('Send to ' + emails.length + ' learner(s)?', 'This sends real emails.', 'Send').then(function (ok) {
         if (!ok) return;
         api('email.send', payload(emails, false)).then(function (r) {

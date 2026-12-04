@@ -123,6 +123,8 @@ Los textos se editan sin tocar código en **Settings → Email templates** (ingl
 | Certificate (certificado + guía adjuntos) | Learner | Lista |
 | Correo libre | Learner | Lista |
 
+**Plantillas guardadas:** en la ventana **Send email**, escribe un asunto y un mensaje y usa **Save as template**. Le pones un nombre y una categoría de Conversations, y desde ese momento aparece en la lista *Template* (sección *Saved templates*) de todos los cohorts del mismo idioma. Al elegirla, el texto se puede ajustar antes de enviar. Si lo cambias, aparece **Update template** para guardar el cambio. También están **Save as new template** (guarda una copia) y **Delete template**. Solo los Program Managers pueden crear, cambiar o borrar plantillas.
+
 **Firma:** las plantillas que terminan con `{sender}` se firman con el nombre de quien envía (el que aparece en **Team**).
 
 **Certificado y LinkedIn:** las guías de LinkedIn están en `assets/guides/` (inscripción y graduación, en inglés y español) y se adjuntan solas según el idioma del cohort: la de inscripción en el correo de LinkedIn y la de graduación en el del certificado. Para cambiar una guía, reemplaza el PDF con el mismo nombre. El link de la encuesta de fin de programa se configura en **Settings**. Cada cohort tiene su carpeta de certificados en Drive (en la Settings del cohort): un PDF por learner con su nombre y apellido en el nombre del archivo. Al enviar el certificado se adjuntan el PDF y la guía, se comparte un link de solo lectura (si el dominio lo permite) y el learner queda con *Certification sent: Yes*. También se puede pegar el link del certificado de una persona en su pestaña **Program**.

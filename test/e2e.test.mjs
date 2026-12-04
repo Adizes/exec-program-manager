@@ -163,6 +163,37 @@ await step('weekly feedback: delete a response (confirm dialog)', async () => {
   await page.waitForFunction(() => !document.querySelector('.epm-overlay')); await idle(page);
   assert.equal(count(), before - 1);
 });
+await step('send email: save a message as a template, reuse, update and delete it', async () => {
+  await page.goto(URL0 + '/#/c/' + C6.id + '/learners'); await page.waitForSelector('button:has-text("Send email")');
+  await page.click('button:has-text("Send email")'); await page.waitForSelector('.epm-modal select[aria-label=Template]');
+  const subj = page.locator('.epm-modal-body > .epm-field:has(.epm-label:text-is("Subject")) input');
+  const msg = page.locator('.epm-modal-body > .epm-field:has(.epm-label:text-is("Message")) textarea');
+  await subj.fill('Zoom link for this week'); await msg.fill('Hi {first},\n\nHere is the Zoom link for {cohort}.');
+  await page.click('.epm-modal button:has-text("Save as template")');
+  await page.waitForSelector('.epm-modal:has-text("Template name")');
+  await topOverlay(page).locator('select').selectOption('Live Sessions');
+  await shot(page, '19-save-template');
+  await topOverlay(page).locator('button:has-text("Save template")').click();
+  await page.waitForSelector('.epm-toast:has-text("Template saved")');
+  assert.equal((await page.$eval('.epm-modal select[aria-label=Template]', s => s.selectedOptions[0].textContent)), 'Zoom link for this week');
+  assert.equal(srv.G.post({ action: 'bootstrap', token: srv.pmToken }).savedTemplates[0].category, 'Live Sessions');
+  // edit → Update template appears
+  await msg.fill('Hi {first},\n\nNew Zoom link for {cohort}.');
+  await page.click('.epm-modal button:has-text("Update template")'); await page.waitForSelector('.epm-toast:has-text("updated")');
+  assert.match(srv.G.post({ action: 'bootstrap', token: srv.pmToken }).savedTemplates[0].body, /New Zoom link/);
+  await shot(page, '19b-saved-template');
+  // reopen: the saved template is in the list and fills the text
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('.epm-overlay'));
+  await page.click('button:has-text("Send email")'); await page.waitForSelector('.epm-modal select[aria-label=Template]');
+  const id = srv.G.post({ action: 'bootstrap', token: srv.pmToken }).savedTemplates[0].id;
+  await page.selectOption('.epm-modal select[aria-label=Template]', 'saved:' + id);
+  assert.match(await msg.inputValue(), /New Zoom link/);
+  await page.click('.epm-modal button:has-text("Delete template")');
+  await topOverlay(page).locator('button:has-text("Delete")').click();
+  await page.waitForSelector('.epm-toast:has-text("Template deleted")');
+  assert.equal(srv.G.post({ action: 'bootstrap', token: srv.pmToken }).savedTemplates.length, 0);
+  await page.keyboard.press('Escape');
+});
 await step('conversations: bulk log', async () => {
   await page.click('a.epm-tab:has-text("Conversations")'); await page.waitForSelector('button:has-text("Log conversation")');
   await page.click('button:has-text("Log conversation")');

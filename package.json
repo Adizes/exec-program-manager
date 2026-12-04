@@ -1,6 +1,6 @@
 {
   "name": "adizes-exec-program-manager",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "private": true,
   "description": "Adizes Executive Program cohort manager (Webflow embed + Google Apps Script backend)",
   "type": "module",

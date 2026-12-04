@@ -321,6 +321,8 @@ const STAFF_ACTIONS = {
   'sme.performance': [(b, u) => smePerformance_(b, u), ['PM', 'SME'], false],
   'weekly.replace': [(b, u) => weeklyReplace_(b, u), ['PM'], true],
   'templates.save': [(b, u) => templateSave_(b, u), ['PM'], true],
+  'mtpl.save': [(b, u) => savedTemplateSave_(b, u), ['PM'], true],
+  'mtpl.delete': [(b, u) => savedTemplateDelete_(b, u), ['PM'], true],
   'templates.test': [(b, u) => templateTest_(b, u), ['PM'], false],
   'sme.remind': [(b, u) => smeRemind_(b, u), ['PM'], true],
   'report.send': [(b, u) => reportSend_(b, u), ['PM'], true],
@@ -461,6 +463,7 @@ function bootstrap_(user) {
     out.users = rows_('Users').map(u => Object.assign(pick_(u, ['email', 'name', 'role', 'active', 'lastLoginAt']),
       { linkedNames: Object.keys(linked[u.email] || {}).map(k => linked[u.email][k]) }));
     out.emailTemplates = templatesAll_();
+    out.savedTemplates = savedTemplatesAll_();
     out.integrations = integrations_();
     out.template = DEFAULT_TEMPLATE;
   }
@@ -1102,6 +1105,36 @@ function templateSave_(b) {
   upsert_('Settings', [{ key: 'tpl:' + key + ':' + lang, value: JSON.stringify(t) }]);
   return { ok: true, templates: templatesAll_() };
 }
+// Message templates written by the PMs in the send-email window, saved to reuse later.
+// Stored in Settings as mtpl:<id> → { id, name, lang, category, subject, body, createdBy, createdAt, updatedBy, updatedAt }
+function savedTemplatesAll_() {
+  return rows_('Settings').filter(x => String(x.key).indexOf('mtpl:') === 0)
+    .map(x => { try { return JSON.parse(x.value); } catch (e) { return null; } }).filter(Boolean)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+function savedTemplateSave_(b, user) {
+  const t = b.template || {};
+  const name = clean_(t.name, 80), subject = clean_(t.subject, 300), body = String(t.body == null ? '' : t.body).slice(0, 8000);
+  if (!name) throw new Error('invalid_name');
+  if (!subject || !body.trim()) throw new Error('invalid_email_text');
+  const all = savedTemplatesAll_();
+  const prev = t.id ? all.find(x => x.id === t.id) : null;
+  if (t.id && !prev) throw new Error('not_found');
+  if (all.some(x => x.id !== (prev && prev.id) && String(x.name).toLowerCase() === name.toLowerCase())) throw new Error('invalid_duplicate_name');
+  const now = new Date().toISOString();
+  const rec = { id: prev ? prev.id : newId_('T'), name: name, lang: t.lang === 'es' ? 'es' : 'en',
+    category: OPTIONS.categories.indexOf(t.category) >= 0 ? t.category : (prev ? prev.category : 'Other'), subject: subject, body: body,
+    createdBy: prev ? prev.createdBy : user.email, createdAt: prev ? prev.createdAt : now, updatedBy: user.email, updatedAt: now };
+  upsert_('Settings', [{ key: 'mtpl:' + rec.id, value: JSON.stringify(rec) }]);
+  return { ok: true, id: rec.id, savedTemplates: savedTemplatesAll_() };
+}
+function savedTemplateDelete_(b) {
+  const key = 'mtpl:' + String(b.id || '');
+  const rows = rows_('Settings');
+  if (!rows.some(x => x.key === key)) throw new Error('not_found');
+  rewrite_('Settings', rows.filter(x => x.key !== key));
+  return { ok: true, savedTemplates: savedTemplatesAll_() };
+}
 // Sample values for a test email
 function sampleVars_(key, lang, user) {
   const es = lang === 'es';
@@ -1283,7 +1316,7 @@ function emailSend_(b, user) {
     try {
       const vars = Object.assign(learnerVars_(key, cohort, l, b), { sender: user.name || '' });
       const subject = deliver_(l.email, lang, text, vars);
-      logEmail_(cohort.id, l.email, subject, EMAILS[key].category, user);
+      logEmail_(cohort.id, l.email, subject, key === 'custom' && OPTIONS.categories.indexOf(b.category) >= 0 ? b.category : EMAILS[key].category, user);
       if (key === 'certificate' && vars._enrollmentId) update_('Enrollments', vars._enrollmentId, { certificationSent: 'Yes' });
       sent.push(email);
     } catch (e) { failed.push({ email: email, error: String(e.message || e) }); }

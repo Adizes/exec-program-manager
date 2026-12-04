@@ -27,6 +27,7 @@ var ERRORS = {
   invalid_domain: 'Only @adizes.com accounts can be added to the team.',
   invalid_name_exists: 'A cohort with that name already exists.',
   invalid_name: 'A name is required.',
+  invalid_duplicate_name: 'There is already a saved template with that name.',
   invalid_template_pending: 'This email template still has placeholder text.',
   invalid_teachable_not_configured: 'Teachable keys are not set in the Apps Script (Script Properties).',
   invalid_no_teachable_courses: 'Add the Teachable course IDs to the blocks first (Settings → Structure).',

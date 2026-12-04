@@ -359,6 +359,29 @@ t('edited templates are used; test sends go only to me and are not logged', () =
   assert.equal(post({ action: 'templates.save', token: pm, key: 'booksCode', lang: 'en', reset: true }).templates.booksCode.en.subject, 'Unlock Your Exclusive Access to Dr. Ichak Adizes\' Ebooks');
   assert.ok(state.emails.length > n);
 });
+t('saved message templates: create, reuse, update, delete (PM only)', () => {
+  assert.equal(post({ action: 'mtpl.save', token: sme, template: { name: 'X', subject: 'S', body: 'B' } }).error, 'forbidden');
+  assert.equal(post({ action: 'mtpl.save', token: pm, template: { name: '', subject: 'S', body: 'B' } }).error, 'invalid_name');
+  assert.equal(post({ action: 'mtpl.save', token: pm, template: { name: 'Reminder', subject: '', body: 'B' } }).error, 'invalid_email_text');
+  const r = post({ action: 'mtpl.save', token: pm, template: { name: 'Session reminder', lang: 'en', category: 'Live Sessions', subject: 'See you on Monday, {first}', body: 'Hi {first},\n\nReminder for {cohort}.' } });
+  assert.equal(r.ok, true); assert.equal(r.savedTemplates.length, 1);
+  assert.equal(post({ action: 'mtpl.save', token: pm, template: { name: 'session REMINDER', subject: 'a', body: 'b' } }).error, 'invalid_duplicate_name');
+  const B = post({ action: 'bootstrap', token: pm });
+  const t = B.savedTemplates[0];
+  assert.equal(t.name, 'Session reminder'); assert.equal(t.category, 'Live Sessions'); assert.equal(t.createdBy, 'execprogram@adizes.com');
+  // sending it is a custom email with the template's category in Conversations
+  const n = state.emails.length;
+  assert.deepEqual(post({ action: 'email.send', token: pm, cohortId: cid, template: 'custom', subject: t.subject, body: t.body, category: t.category, emails: ['ana@example.com'] }).sent, ['ana@example.com']);
+  assert.match(state.emails[n].subject, /^See you on Monday, /);
+  reload();
+  assert.deepEqual(Array.from(C.conversations.find(x => /^See you on Monday/.test(x.description)).categories), ['Live Sessions']);
+  // update keeps the id; delete removes it
+  const u = post({ action: 'mtpl.save', token: pm, template: { id: t.id, name: 'Session reminder', subject: 'Changed', body: 'New body' } });
+  assert.equal(u.id, t.id); assert.equal(u.savedTemplates[0].subject, 'Changed'); assert.equal(u.savedTemplates[0].category, 'Live Sessions');
+  assert.equal(post({ action: 'mtpl.save', token: pm, template: { id: 'Tnope', name: 'Z', subject: 'a', body: 'b' } }).error, 'not_found');
+  assert.equal(post({ action: 'mtpl.delete', token: pm, id: t.id }).savedTemplates.length, 0);
+  assert.equal(post({ action: 'mtpl.delete', token: pm, id: t.id }).error, 'not_found');
+});
 t('books code email: Dani\'s copy, bold code, link, signed by the sender', () => {
   const n = state.emails.length;
   assert.deepEqual(post({ action: 'email.send', token: pm, cohortId: cid, template: 'booksCode', emails: ['ana@example.com'] }).sent, ['ana@example.com']);
