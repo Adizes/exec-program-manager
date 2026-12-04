@@ -110,6 +110,11 @@ function resetRoot(root) { var keep = root.querySelector(':scope > .epm-toasts')
 function $(sel, root) { return (root || document).querySelector(sel); }
 
 var ICONS = {
+  cohorts: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', planner: '<path d="M4 6h16v14H4zM4 10h16M9 3v6M15 3v6"/>',
+  learners: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c1.8.9 3 2.9 3 5.5"/>',
+  smes: '<path d="M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.4 7.2 18.9l.9-5.4L4.2 9.7l5.4-.8z"/>', team: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12l5 5L20 7"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   mail: '<path d="M3 6h18v12H3z"/><path d="M3 6l9 7 9-7"/>', link: '<path d="M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1"/><path d="M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"/>',
@@ -121,7 +126,7 @@ var ICONS = {
 function icon(name, size) {
   var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', size || 16); s.setAttribute('height', size || 16);
-  s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2');
+  s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.5');
   s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
   s.innerHTML = ICONS[name] || '';
   s.classList.add('epm-ic');
@@ -164,8 +169,19 @@ function copyText(s) {
 // so fixed positioning always uses the whole window (the site's wrappers can clip it otherwise).
 function portal() {
   var p = document.getElementById('epm-portal');
-  if (!p) { p = h('#epm-portal.epm-root.epm-portal'); document.body.appendChild(p); }
+  if (!p) { p = h('#epm-portal.epm-root.epm-portal'); document.body.appendChild(p); applyTheme(); }
   return p;
+}
+// Light (paper) or dark (ink) theme, remembered per browser
+function currentTheme() { return lsGet('epm_theme') === 'dark' ? 'dark' : 'light'; }
+function applyTheme() {
+  var t = currentTheme();
+  [document.getElementById(ROOT_ID), document.getElementById('epm-portal')].forEach(function (el) { if (el) el.setAttribute('data-theme', t); });
+}
+function toggleTheme() { lsSet('epm_theme', currentTheme() === 'dark' ? 'light' : 'dark'); applyTheme(); }
+function logoImgs(alt) {
+  var base = (CFG.assets || ASSETS) + 'brand/';
+  return [h('img.epm-logo-light', { src: base + 'adizes-logo-light.png', alt: alt || 'Adizes', height: '32' }), h('img.epm-logo-dark', { src: base + 'adizes-logo-dark.png', alt: '', 'aria-hidden': 'true', height: '32' })];
 }
 function toast(msg, kind) {
   var root = portal();

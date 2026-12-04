@@ -8,18 +8,25 @@ function shell() {
   var root = document.getElementById(ROOT_ID);
   resetRoot(root);
   var pm = isPM();
-  var nav = pm ? [['cohorts', 'Cohorts'], ['planner', 'Planner'], ['learners', 'Learners'], ['smes', 'SMEs'], ['team', 'Team'], ['settings', 'Settings']] : [['cohorts', 'My cohorts'], ['planner', 'Planner'], ['smes', 'My ratings']];
+  var program = pm ? [['cohorts', 'Cohorts'], ['planner', 'Planner'], ['learners', 'Learners'], ['smes', 'SMEs']] : [['cohorts', 'My cohorts'], ['planner', 'Planner'], ['smes', 'My ratings']];
+  var manage = pm ? [['team', 'Team'], ['settings', 'Settings']] : [];
   var r = route();
   var active = r.name === 'c' ? 'cohorts' : r.name;
-  var header = h('header.epm-top',
-    h('a.epm-brand', { href: '#/cohorts' }, h('img', { src: (CFG.assets || ASSETS) + 'adizes-logo-white.png', alt: 'Adizes', width: '92', height: '31' }), h('span', 'Exec Program Manager')),
-    h('nav.epm-nav', nav.map(function (n) { return h('a', { href: '#/' + n[0], class: active === n[0] ? 'on' : '' }, n[1]); })),
-    h('.epm-me', h('span.epm-me-name', S.user.name || S.user.email, h('small', S.user.role === 'PM' ? 'Program Manager' : 'SME')),
-      btn('', { icon: 'out', kind: 'ghost-inv', aria: 'Sign out', title: 'Sign out' }, function () {
+  var link = function (n) { return h('a', { href: '#/' + n[0], class: active === n[0] ? 'on' : '', 'aria-current': active === n[0] ? 'page' : null }, icon(n[0], 18), h('span', n[1])); };
+  var name = S.user.name || S.user.email;
+  var initials = String(name).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase();
+  var themeBtn = h('button.epm-theme', { type: 'button', title: 'Switch between light and dark', onclick: function () { toggleTheme(); render(); } },
+    icon(currentTheme() === 'dark' ? 'sun' : 'moon', 18), h('span', currentTheme() === 'dark' ? 'Light theme' : 'Dark theme'));
+  var header = h('aside.epm-top',
+    h('a.epm-brand', { href: '#/cohorts' }, logoImgs('Adizes'), h('span', 'Executive Program')),
+    h('nav.epm-nav', { 'aria-label': 'Main' }, h('.epm-nav-label', 'Program'), program.map(link), manage.length ? h('.epm-nav-label', 'Manage') : null, manage.map(link)),
+    h('.epm-foot', themeBtn,
+    h('.epm-me', h('span.epm-avatar', { 'aria-hidden': 'true' }, initials), h('span.epm-me-name', h('span', name), h('small', S.user.role === 'PM' ? 'Program Manager' : 'SME')),
+      btn('', { icon: 'out', kind: 'ghost', aria: 'Sign out', title: 'Sign out' }, function () {
         api('auth.logout', {}).catch(function () {}).then(function () { signOutLocal(); render(); });
-      })));
+      }))));
   var main = h('main.epm-main');
-  append(root, [h('.epm-progress'), header, main]);
+  append(root, [h('.epm-progress'), h('.epm-shell', header, main)]);
   return main;
 }
 
@@ -66,16 +73,18 @@ function viewLogin(root) {
     }).catch(function (e) { msg.textContent = e.message; code.select(); });
   } }, field('Code', code), h('button.epm-btn.epm-btn-primary.epm-btn-block', { type: 'submit' }, 'Sign in'),
     h('button.epm-link', { type: 'button', onclick: function () { step2.hidden = true; step1.hidden = false; msg.textContent = ''; } }, 'Use another email / resend'));
-  root.appendChild(h('.epm-login', h('.epm-login-card',
-    h('.epm-login-brand', h('img', { src: (CFG.assets || ASSETS) + 'adizes-logo-white.png', alt: 'Adizes', width: '120', height: '40' })),
-    h('.epm-login-body', h('h1', 'Exec Program Manager'), h('p.epm-muted', 'For Program Managers and SMEs of the Adizes Executive Program.'), step1, step2, msg))));
+  root.appendChild(h('.epm-login',
+    h('.epm-login-side', h('img', { src: (CFG.assets || ASSETS) + 'brand/adizes-logo-dark.png', alt: 'Adizes', height: '34' }),
+      h('h2', 'Every cohort, ', h('em', 'one'), ' place.'),
+      h('p', 'Attendance, progress, feedback and communication for the Adizes Executive Program.')),
+    h('.epm-login-card', h('.epm-login-body', h('.epm-eyebrow', 'Executive Program'), h('h1', 'Sign in'), h('p.epm-muted', 'For Program Managers and SMEs. We email you a 6-digit code.'), step1, step2, msg))));
   setTimeout(function () { email.focus(); }, 30);
 }
 
 /* ------------------------------- COHORTS ------------------------------- */
 function viewCohorts(main) {
   var B = S.boot;
-  main.appendChild(h('.epm-page-head', h('div', h('h1', isPM() ? 'Cohorts' : 'My cohorts'), h('p.epm-sub', B.cohorts.length + ' cohort' + (B.cohorts.length === 1 ? '' : 's'))),
+  main.appendChild(h('.epm-page-head', h('div', h('.epm-eyebrow', 'Executive Program'), h('h1', isPM() ? 'Cohorts' : 'My cohorts'), h('p.epm-sub', B.cohorts.length + ' cohort' + (B.cohorts.length === 1 ? '' : 's'))),
     isPM() ? h('.epm-actions', btn('New cohort', { icon: 'plus', kind: 'primary' }, newCohortWizard)) : null));
   if (!B.cohorts.length) {
     main.appendChild(empty(isPM() ? 'No cohorts yet. Create one, or import the old Matrix sheets in Settings → Import.' : 'You are not assigned to any cohort yet. The Program Manager assigns SMEs to blocks.',
@@ -330,7 +339,7 @@ function learnerDrawer(ctx, email) {
 
 /* ------------------------------- ALL LEARNERS ------------------------------- */
 function viewLearners(main) {
-  main.appendChild(h('.epm-page-head', h('div', h('h1', 'Learners'), h('p.epm-sub', 'Everyone across cohorts. Click a cohort to open the learner there.'))));
+  main.appendChild(h('.epm-page-head', h('div', h('.epm-eyebrow', 'Executive Program'), h('h1', 'Learners'), h('p.epm-sub', 'Everyone across cohorts. Click a cohort to open the learner there.'))));
   var q = inputEl('', { type: 'search', placeholder: 'Search name, email or company', 'aria-label': 'Search' });
   var wrap = h('div', h('.epm-loading', 'Loading…'));
   append(main, [h('.epm-toolbar', q), wrap]);
@@ -356,7 +365,7 @@ function viewLearners(main) {
 /* ------------------------------- SMEs ------------------------------- */
 function viewSmes(main) {
   var pm = isPM();
-  main.appendChild(h('.epm-page-head', h('div', h('h1', pm ? 'SME performance' : 'My ratings'),
+  main.appendChild(h('.epm-page-head', h('div', h('.epm-eyebrow', 'Executive Program'), h('h1', pm ? 'SME performance' : 'My ratings'),
     h('p.epm-sub', 'Ratings of the content each SME teaches, compared across cohorts.'))));
   var smes = (S.boot.smes || []).filter(function (s) { return s.role === 'SME' || !s.email; });
   var sel = pm ? selectEl([{ value: '', label: 'Choose an SME…' }].concat(smes.map(function (s) { return { value: s.email || s.key, label: s.name }; })), '', { 'aria-label': 'SME' }) : null;
@@ -407,7 +416,7 @@ function viewSmes(main) {
 /* ------------------------------- TEAM ------------------------------- */
 function viewTeam(main) {
   var users = (S.boot.users || []).slice().sort(function (a, b) { return (a.role + a.name).localeCompare(b.role + b.name); });
-  main.appendChild(h('.epm-page-head', h('div', h('h1', 'Team'), h('p.epm-sub', 'Program Managers manage everything. SMEs see the cohorts where they teach; feedback only where you allow it.')),
+  main.appendChild(h('.epm-page-head', h('div', h('.epm-eyebrow', 'Manage'), h('h1', 'Team'), h('p.epm-sub', 'Program Managers manage everything. SMEs see the cohorts where they teach; feedback only where you allow it.')),
     h('.epm-actions', btn('Invite person', { icon: 'plus', kind: 'primary' }, function () { userModal({}); }))));
   main.appendChild(h('.epm-table-wrap', h('table.epm-table.epm-table-click', h('thead', h('tr', ['Name', 'Email', 'Role', 'Status', 'Last sign-in'].map(function (x) { return h('th', x); }))),
     h('tbody', users.map(function (u) {
@@ -447,7 +456,7 @@ function userModal(u) {
 /* ------------------------------- SETTINGS ------------------------------- */
 function viewSettings(main) {
   var st = S.boot.settings, I = S.boot.integrations;
-  main.appendChild(h('.epm-page-head', h('div', h('h1', 'Settings'))));
+  main.appendChild(h('.epm-page-head', h('div', h('.epm-eyebrow', 'Manage'), h('h1', 'Settings'))));
   var F = {
     presentThresholdPct: inputEl(st.presentThresholdPct, { type: 'number', min: '0', max: '100' }), riskAttendancePct: inputEl(st.riskAttendancePct, { type: 'number', min: '0', max: '100' }),
     riskLmsGapPct: inputEl(st.riskLmsGapPct, { type: 'number', min: '0', max: '100' }),

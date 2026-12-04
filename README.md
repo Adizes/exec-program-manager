@@ -151,6 +151,17 @@ Lo ven todos (PM y SMEs).
 
 ---
 
+## Diseño (identidad Adizes)
+
+La plataforma usa el mismo sistema de diseño que el nuevo adizes.com y orgdes.adizes.com (Adizes design system v1.0).
+
+- **Tokens:** `src/tokens.css` tiene los mismos valores que el kit, pero aplicados solo dentro de `.epm-root` para no tocar la página de Webflow. Los colores se usan únicamente a través de `var(--adz-…)`, sin valores hexadecimales en los estilos.
+- **Tipografía:** Fraunces solo para títulos y números grandes, e Inter Tight para todo lo demás. Las dos son licencia SIL OFL y viven en `assets/fonts/` (se cargan desde jsDelivr con la versión publicada).
+- **Reglas:** esquinas rectas, líneas finas en lugar de sombras, un solo botón rojo por vista, pestañas subrayadas, marca roja a la izquierda del elemento activo del menú y estados siempre con palabra (badge con punto).
+- **Estructura:** menú lateral (Program / Manage) con el logo oficial (`assets/brand/`, versión clara y oscura) y encabezado de página con eyebrow, título en Fraunces y acciones a la derecha.
+- **Tema oscuro:** botón *Dark theme / Light theme* en el menú lateral. Se recuerda por navegador.
+- **Correos y PDF:** usan la misma paleta (fondo papel, regla roja arriba, botón rojo cuadrado).
+
 ## Publicar una nueva versión
 
 **Si cambió la página (carpeta `src/`):**

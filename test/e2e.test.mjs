@@ -81,9 +81,9 @@ const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, d
 const page = await ctx.newPage(); watch(page); current = page;
 
 await step('sign in with emailed code', async () => { await signIn(page, 'dani@adizes.com'); await page.waitForSelector('.epm-ccard'); await shot(page, '01-cohorts'); });
-await step('Webflow global CSS does not leak (button font size stays 13px)', async () => {
+await step('Webflow global CSS does not leak (button font size stays 15px)', async () => {
   const fs = await page.$eval('.epm-btn', el => getComputedStyle(el).fontSize);
-  assert.equal(fs, '13px');
+  assert.equal(fs, '15px');
 });
 await step('cohort overview', async () => {
   await page.click(`a.epm-ccard[href="#/c/${C4.id}/overview"]`);

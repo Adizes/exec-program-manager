@@ -75,7 +75,7 @@ function viewPlanner(main, r) {
   var pm = isPM();
   var tabs = PL_TABS.filter(function (t) { return pm || t[0] !== 'drafts'; });
   var tab = tabs.some(function (t) { return t[0] === r.id; }) ? r.id : 'timeline';
-  main.appendChild(h('.epm-page-head', h('div', h('h1', 'Planner'), h('p.epm-sub', 'Every cohort on one calendar' + (pm ? ', SME availability and drafts to plan the next cohorts.' : ' and SME availability.'))),
+  main.appendChild(h('.epm-page-head', h('div', h('.epm-eyebrow', 'Executive Program'), h('h1', 'Planner'), h('p.epm-sub', 'Every cohort on one calendar' + (pm ? ', SME availability and drafts to plan the next cohorts.' : ' and SME availability.'))),
     h('.epm-actions', btn('Refresh', { icon: 'sync', kind: 'ghost' }, function () { S.planner = null; render(); }))));
   main.appendChild(h('nav.epm-tabs', tabs.map(function (t) { return h('a.epm-tab', { href: '#/planner/' + t[0], class: t[0] === tab ? 'on' : '' }, t[1]); })));
   var body = h('div', h('.epm-loading', 'Loading…'));
@@ -206,7 +206,7 @@ function plMonth(el, P) {
         items.map(function (it) {
           var tip = it.r.name + ' · ' + (it.s.no ? it.s.no + ' ' : '') + (it.s.title || it.b.title) + (it.b.smeLabel ? '\nSME: ' + it.b.smeLabel : '') + (it.s.clash ? '\n⚠ SME double-booked this day' : '') + (it.s.off ? '\n⚠ SME time off: ' + (it.s.off.note || '') : '');
           return h(it.r.draft ? 'span.epm-mchip' : 'a.epm-mchip', { href: it.r.draft ? null : '#/c/' + it.r.id + '/calendar', title: tip,
-            class: (it.r.draft ? 'draft ' : '') + (it.s.clash || it.s.off ? 'clash' : ''), style: { borderLeftColor: colors[it.r.id] || '#9a9a96' } },
+            class: (it.r.draft ? 'draft ' : '') + (it.s.clash || it.s.off ? 'clash' : ''), style: { borderLeftColor: colors[it.r.id] || 'var(--adz-text-muted)' } },
             h('b', it.r.short), ' ', it.s.no || plShortBlock(it.b), it.b.smeLabel ? h('span', ' · ' + it.b.smeLabel.split(' ')[0]) : null);
         })));
     }

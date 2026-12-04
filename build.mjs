@@ -10,7 +10,7 @@ const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 const VERSION = process.env.EPM_VERSION || pkg.version;
 const ORDER = ['core.js', 'charts.js', 'zoom.js', 'model.js', 'cohort.js', 'features.js', 'planner.js', 'app.js', 'learner.js', 'main.js'];
 
-const css = readFileSync(join(here, 'src/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '\n').trim();
+const css = ['src/tokens.css', 'src/styles.css'].map(f => readFileSync(join(here, f), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '\n').trim();
 let src = ORDER.map(f => `/* ---- ${f} ---- */\n` + readFileSync(join(here, 'src', f), 'utf8')).join('\n');
 src = src.replace('__CSS__', JSON.stringify(css)).replace("'__VERSION__'", JSON.stringify(VERSION));
 

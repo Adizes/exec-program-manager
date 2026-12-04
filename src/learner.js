@@ -27,7 +27,7 @@ var PROFILE_ES = { 'Senior Executive': 'Alta dirección', 'Startup Founder': 'Fu
 
 function learnerShell(root, L, title, cohortName, content) {
   var card = h('.epm-lf-card',
-    h('.epm-lf-head', h('img', { src: (CFG.assets || ASSETS) + 'adizes-logo-white.png', alt: 'Adizes Institute', width: '110', height: '37' }), h('span', 'Adizes Executive Program')),
+    h('.epm-lf-head', logoImgs('Adizes Institute'), h('span', 'Adizes Executive Program')),
     h('.epm-lf-body', title ? h('h1', title) : null, cohortName ? h('p.epm-muted', L.cohort + ': ' + cohortName) : null, content));
   clear(root).appendChild(h('.epm-lf', card));
   return card;

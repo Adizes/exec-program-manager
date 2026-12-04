@@ -376,8 +376,8 @@ function authRequest_(b) {
   cache.put('code_' + email, JSON.stringify({ h: sha_(code), tries: 0 }), CONFIG.CODE_MINUTES * 60);
   const html = emailShell_('en', '<p style="margin:0 0 14px">Hi ' + esc_(user.name || '') + ',</p>' +
     '<p style="margin:0 0 18px">Your access code for the ' + esc_(CONFIG.APP_NAME) + ' is:</p>' +
-    '<div style="font:800 32px/1 Arial,sans-serif;letter-spacing:.3em;color:#111;padding:16px 0">' + code + '</div>' +
-    '<p style="margin:18px 0 0;color:#555">It expires in ' + CONFIG.CODE_MINUTES + ' minutes. If you did not request it, ignore this email.</p>', true);
+    '<div style="font:500 40px/1 Fraunces,Georgia,serif;letter-spacing:.18em;color:#0E0E10;padding:16px 0;border-top:2px solid #0E0E10;display:inline-block">' + code + '</div>' +
+    '<p style="margin:18px 0 0;color:#5C5C63">It expires in ' + CONFIG.CODE_MINUTES + ' minutes. If you did not request it, ignore this email.</p>', true);
   sendMail_(email, 'Your access code: ' + code, 'Your access code is ' + code + ' (valid ' + CONFIG.CODE_MINUTES + ' minutes).', html);
   return { ok: true };
 }
@@ -1135,20 +1135,20 @@ function deliver_(to, lang, text, vars, opts) {
   if (opts.test) subject = '[TEST] ' + subject;
   const paras = String(body).split(/\n{2,}/).map(p => '<p style="margin:0 0 14px">' + richText_(p).replace(/\n/g, '<br>') + '</p>').join('');
   const link = v.link || v.portalLink;
-  const cta = link && text.cta ? '<p style="margin:22px 0"><a href="' + esc_(link) + '" style="display:inline-block;background:#d7141a;color:#ffffff;font:700 15px Arial,sans-serif;text-decoration:none;padding:12px 22px;border-radius:4px">' + esc_(fill_(text.cta, v)) + ' &rarr;</a></p>' : '';
-  const testBar = opts.test ? '<p style="margin:0 0 18px;padding:8px 12px;background:#fff3d6;color:#8a5a00;font:600 12px Arial,sans-serif;border-radius:4px">TEST · ' + (lang === 'es' ? 'así lo recibirá cada persona, con sus propios datos' : 'this is how each person will receive it, with their own details') + '</p>' : '';
+  const cta = link && text.cta ? '<p style="margin:22px 0"><a href="' + esc_(link) + '" style="' + EMAIL_BTN + '">' + esc_(fill_(text.cta, v)) + ' &rarr;</a></p>' : '';
+  const testBar = opts.test ? '<p style="margin:0 0 18px;padding:8px 12px;background:#FBF3E2;color:#8A5A00;font:600 12px ' + EMAIL_FONT + '">TEST · ' + (lang === 'es' ? 'así lo recibirá cada persona, con sus propios datos' : 'this is how each person will receive it, with their own details') + '</p>' : '';
   const html = emailShell_(lang, testBar + paras + cta + (signed ? '' : '<p style="margin:22px 0 0">' + esc_(EMAIL_SIGN[lang]) + '</p>'));
   const plain = body.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1: $2');
   sendMail_(to, subject, plain + (v.link && text.cta ? '\n\n' + v.link : '') + (signed ? '' : '\n\n' + EMAIL_SIGN[lang]), html, opts.attachments || v._attachments);
   return subject;
 }
-function linkify_(html) { return html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#d7141a">$1</a>'); }
+function linkify_(html) { return html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#0E0E10;text-decoration:underline;text-decoration-color:#D40E14">$1</a>'); }
 // Plain text → HTML: [text](https://…) links, **bold**, bare URLs linked
 function richText_(p) {
   const links = [];
   let t = String(p).replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, (m, txt, url) => { links.push([txt, url]); return '\u0000' + (links.length - 1) + '\u0000'; });
   t = linkify_(esc_(t)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-  return t.replace(/\u0000(\d+)\u0000/g, (m, i) => '<a href="' + esc_(links[i][1]) + '" style="color:#d7141a;font-weight:700">' + esc_(links[i][0]) + '</a>');
+  return t.replace(/\u0000(\d+)\u0000/g, (m, i) => '<a href="' + esc_(links[i][1]) + '" style="color:#0E0E10;font-weight:600;text-decoration:underline;text-decoration-color:#D40E14">' + esc_(links[i][0]) + '</a>');
 }
 
 // Variables of a learner-facing template for one learner
@@ -1378,11 +1378,16 @@ function longDate_(iso, lang) {
     : W[d.getUTCDay()] + ', ' + M[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
 }
 
+// Adizes identity v1.0: paper background, square card with a hairline, red top rule, Inter Tight
+// (Arial where the email app has no web fonts), ink text, one red button.
+const BRAND_BASE = 'https://raw.githubusercontent.com/Adizes/exec-program-manager/main/assets/brand/';
+const EMAIL_FONT = "'Inter Tight',Arial,Helvetica,sans-serif";
+const EMAIL_BTN = 'display:inline-block;background:#D40E14;color:#ffffff;font:600 15px ' + EMAIL_FONT + ';text-decoration:none;padding:13px 22px;border-radius:0';
 function emailShell_(lang, inner, staff) {
-  return '<div style="background:#f4f4f4;padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden">' +
-    '<tr><td style="background:#111111;padding:22px 32px;border-bottom:4px solid #d7141a"><img src="' + CONFIG.ASSETS_BASE + 'adizes-logo-white.png" alt="Adizes Institute" width="130" style="display:block;width:130px;height:auto"></td></tr>' +
-    '<tr><td style="padding:30px 32px;font:15px/1.6 Arial,sans-serif;color:#1a1a1a">' + inner + '</td></tr>' +
-    '<tr><td style="padding:14px 32px;background:#f4f4f4;font:12px/1.5 Arial,sans-serif;color:#777">' +
+  return '<div style="background:#FAFAF7;padding:28px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #E4E2DC;border-top:4px solid #D40E14">' +
+    '<tr><td style="padding:26px 32px 20px;border-bottom:1px solid #E4E2DC"><img src="' + BRAND_BASE + 'adizes-logo-light.png" alt="Adizes Institute" width="110" style="display:block;width:110px;height:auto"></td></tr>' +
+    '<tr><td style="padding:30px 32px;font:15px/1.6 ' + EMAIL_FONT + ';color:#3A3A40">' + inner + '</td></tr>' +
+    '<tr><td style="padding:16px 32px;border-top:1px solid #E4E2DC;font:12px/1.5 ' + EMAIL_FONT + ';color:#5C5C63;letter-spacing:.02em">' +
     (staff ? esc_(CONFIG.APP_NAME) : 'Adizes Institute · Adizes Executive Program') + '</td></tr></table></div>';
 }
 
@@ -1474,7 +1479,7 @@ function userSave_(b, user) {
       '<p style="margin:0 0 14px">' + esc_(user.name || user.email) + ' gave you access to the <b>' + esc_(CONFIG.APP_NAME) + '</b>' +
       (role === 'SME' ? ', where you can follow the progress of the cohorts you teach.' : ' as a Program Manager.') + '</p>' +
       '<p style="margin:0 0 14px">Sign in with this email address; we will send you a one-time code each time.</p>' +
-      '<p style="margin:22px 0"><a href="' + esc_(CONFIG.PORTAL_URL) + '" style="display:inline-block;background:#d7141a;color:#fff;font:700 15px Arial,sans-serif;text-decoration:none;padding:12px 22px;border-radius:4px">Open the ' + esc_(CONFIG.APP_NAME) + ' &rarr;</a></p>', true);
+      '<p style="margin:22px 0"><a href="' + esc_(CONFIG.PORTAL_URL) + '" style="' + EMAIL_BTN + '">Open the ' + esc_(CONFIG.APP_NAME) + ' &rarr;</a></p>', true);
     sendMail_(email, 'You have access to the ' + CONFIG.APP_NAME, 'Open ' + CONFIG.PORTAL_URL + ' and sign in with ' + email + '.', html);
   }
   // Link blocks typed with this person's name (from imports) to the new account

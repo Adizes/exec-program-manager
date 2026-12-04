@@ -306,7 +306,7 @@ function buildReportPdf(ctx, email, comment) {
     var jsPDF = res[0].jsPDF, logo = res[1];
     var doc = new jsPDF({ unit: 'mm', format: 'a4' });
     var W = 210, X = 16, IW = W - 2 * X;
-    var RED = [215, 20, 26], INK = [20, 20, 20], MUTED = [110, 110, 110], LINE = [225, 225, 222], GOOD = [29, 122, 53], TRACK = [236, 236, 234];
+    var RED = [212, 14, 20], INK = [14, 14, 16], MUTED = [92, 92, 99], LINE = [228, 226, 220], GOOD = [47, 107, 79], TRACK = [242, 241, 236];   // Adizes tokens
     var col = function (c) { doc.setTextColor(c[0], c[1], c[2]); };
     var fill = function (c) { doc.setFillColor(c[0], c[1], c[2]); };
     var draw = function (c) { doc.setDrawColor(c[0], c[1], c[2]); };

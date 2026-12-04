@@ -2,11 +2,16 @@
  * CHARTS — small dependency-free SVG charts (line + bar) with hover tooltips,
  * legend for ≥2 series and a "table" view. Categorical colors in fixed order.
  * =================================================================================== */
-var SERIES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
+// Categorical series from the design tokens (they switch with the light/dark theme)
+var SERIES = ['var(--epm-s1)', 'var(--epm-s2)', 'var(--epm-s3)', 'var(--epm-s4)', 'var(--epm-s5)', 'var(--epm-s6)', 'var(--epm-s7)', 'var(--epm-s8)'];
+var PAINT = { fill: 1, stroke: 1 };
 var SVGNS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs, parent) {
   var e = document.createElementNS(SVGNS, tag);
-  Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (PAINT[k] && /^var\(/.test(String(attrs[k]))) e.style[k] = attrs[k];   // CSS variables only work as style
+    else e.setAttribute(k, attrs[k]);
+  });
   if (parent) parent.appendChild(e);
   return e;
 }
@@ -60,7 +65,7 @@ function lineChart(opts) {
       sv('path', { d: d, fill: 'none', stroke: col, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
       s.values.forEach(function (v, i) {
         var isolated = v != null && (s.values[i - 1] == null) && (s.values[i + 1] == null);
-        if (v != null && (n <= 24 || isolated)) sv('circle', { cx: X(i), cy: Y(v), r: 4, fill: col, stroke: '#fff', 'stroke-width': 2 }, svg);
+        if (v != null && (n <= 24 || isolated)) sv('circle', { cx: X(i), cy: Y(v), r: 4, fill: col, stroke: 'var(--adz-bg-raised)', 'stroke-width': 2 }, svg);
       });
     });
     var cross = sv('line', { y1: m.t, y2: m.t + ih, class: 'epm-cross', visibility: 'hidden' }, svg);
@@ -104,7 +109,7 @@ function barList(opts) {
       var w = r.value == null ? 0 : Math.max(0, Math.min(1, r.value / max)) * 100;
       return h('.epm-bar-row', { title: r.label + ': ' + (r.value == null ? '—' : fmt(r.value)) + (r.sub ? ' · ' + r.sub : '') },
         h('.epm-bar-label', r.label),
-        h('.epm-bar-track', h('.epm-bar-fill', { style: { width: w + '%', background: r.color || SERIES[0] } })),
+        h('.epm-bar-track', h('.epm-bar-fill', { style: { width: w + '%', background: r.color || 'var(--adz-text)' } })),
         h('.epm-bar-val', r.value == null ? '—' : fmt(r.value), r.sub ? h('small', ' ' + r.sub) : null));
     })) : empty('No data yet.'));
 }
@@ -122,8 +127,8 @@ function ratingCards(opts) {
   function ring(v) {
     var R = 38, C = 2 * Math.PI * R, f = v == null ? 0 : Math.max(0, Math.min(1, (v - min) / (max - min)));
     var svg = sv('svg', { viewBox: '0 0 96 96', width: 96, height: 96, class: 'epm-ring', role: 'img', 'aria-label': 'Average ' + (v == null ? 'none' : v.toFixed(1)) + ' out of ' + max });
-    sv('circle', { cx: 48, cy: 48, r: R, fill: 'none', stroke: '#ececea', 'stroke-width': 10 }, svg);
-    sv('circle', { cx: 48, cy: 48, r: R, fill: 'none', stroke: '#111111', 'stroke-width': 10, 'stroke-linecap': 'round',
+    sv('circle', { cx: 48, cy: 48, r: R, fill: 'none', class: 'epm-ring-bg', 'stroke-width': 8 }, svg);
+    sv('circle', { cx: 48, cy: 48, r: R, fill: 'none', class: 'epm-ring-fg', 'stroke-width': 8, 'stroke-linecap': 'butt',
       'stroke-dasharray': (C * f).toFixed(1) + ' ' + C.toFixed(1), transform: 'rotate(-90 48 48)' }, svg);
     var t = sv('text', { x: 48, y: 50, 'text-anchor': 'middle', class: 'epm-ring-v' }, svg); t.textContent = v == null ? '—' : v.toFixed(1);
     var u = sv('text', { x: 48, y: 66, 'text-anchor': 'middle', class: 'epm-ring-u' }, svg); u.textContent = '/ ' + max;
