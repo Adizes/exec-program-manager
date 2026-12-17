@@ -276,146 +276,54 @@ function imageData(url) {
     return new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.readAsDataURL(b); });
   }).catch(function () { return null; });
 }
-// Everything the report shows, from the cohort bundle
-function reportData(ctx, email) {
+// Everything the report shows, from the cohort bundle, in the shape of the Program Report Kit (src/report.js):
+// percentages 0-100, null when a value does not apply yet.
+function reportData(ctx, email, comment) {
   var M = ctx.M, C = ctx.C, l = M.learner[email], st = M.stats[email], t = today();
-  var e = M.enr[email];
+  var lm = M.lms[email] || {};
+  var P = function (v) { return v == null || isNaN(v) ? null : v * 100; };
   var blocks = C.blocks.map(function (b) {
     var ds = (M.blockSessions[b.id] || []).map(function (s) { return s.date; }).filter(Boolean).sort();
     var status = !ds.length ? 'upcoming' : ds[ds.length - 1] < t ? 'completed' : ds[0] <= t ? 'current' : 'upcoming';
-    return { b: b, first: ds[0], last: ds[ds.length - 1], status: status };
+    return { b: b, status: status };
   });
+  // the block in progress; between two blocks, the last one finished
   var current = blocks.find(function (x) { return x.status === 'current'; }) || blocks.filter(function (x) { return x.status === 'completed'; }).pop();
-  var courses = blocks.filter(function (x) { return x.b.kind === 'course'; }).map(function (x) {
-    var a = st.attByBlock[x.b.id], lp = (M.lms[email] || {})[x.b.id];
-    var fb = (C.moduleFeedback || []).some(function (f) { return f.email === email && f.blockId === x.b.id; });
-    return { n: x.b.number, title: x.b.title, started: x.status !== 'upcoming', att: a && a.t ? a.p / a.t : null, lms: lp ? (lp.p || 0) / 100 : null,
-      feedback: fb ? 'yes' : x.status === 'completed' ? 'no' : 'na' };
-  });
   var journey = blocks.filter(function (x) { return ['welcome', 'course', 'case_study', 'wrapup'].indexOf(x.b.kind) >= 0; }).map(function (x) {
-    return { label: x.b.kind === 'welcome' ? 'W' : x.b.kind === 'course' ? 'C' + x.b.number : x.b.kind === 'case_study' ? x.b.number : 'END', status: x.status };
+    var code = x.b.kind === 'welcome' ? 'W' : x.b.kind === 'course' ? 'C' + x.b.number : x.b.kind === 'case_study' ? (x.b.number || 'CS') : 'END';
+    return { code: code, state: x === current ? 'current' : x.status === 'current' ? 'completed' : x.status };
   });
-  return { name: fullName(l), cohort: C.cohort.name + (C.cohort.code ? ' · ' + C.cohort.code : ''), current: current ? blockLabel(current.b) : '—',
-    att: st.att, present: st.present, total: st.total, lms: st.lms, rating: st.exp, courses: courses, journey: journey, status: e ? e.status : '' };
+  var courses = blocks.filter(function (x) { return x.b.kind === 'course' && Number(x.b.number); }).map(function (x) {
+    var a = st.attByBlock[x.b.id], lp = lm[x.b.id];
+    var started = x.status !== 'upcoming';
+    var sent = (C.moduleFeedback || []).some(function (f) { return f.email === email && f.blockId === x.b.id; });
+    var lms = lp ? (lp.p || 0) : null;
+    return { number: Number(x.b.number), name: x.b.title, attendance: started && a && a.t ? a.p / a.t * 100 : null,
+      feedback: sent ? 'submitted' : x.status === 'completed' ? 'not_submitted' : 'not_applicable',
+      lms: started || lms ? (lms == null ? 0 : lms) : null };
+  });
+  // LMS total: courses already finished only (the one in progress shows its own % in the table)
+  var done = blocks.filter(function (x) { return x.status === 'completed' && x.b.kind === 'course' && x.b.teachableCourseId; });
+  var lmsDone = done.length ? done.reduce(function (s, x) { return s + ((lm[x.b.id] || {}).p || 0); }, 0) / done.length : null;
+  var cur = current && current.b.kind === 'course' && Number(current.b.number) ? Number(current.b.number) : null;
+  return {
+    participant: fullName(l), cohort: C.cohort.name + (C.cohort.code ? ' · ' + C.cohort.code : ''), reportDate: fmtDate(t),
+    currentCourse: cur, currentLabel: current ? current.b.title : '—', journey: journey,
+    attendance: { percent: P(st.att), attended: st.present || 0, held: st.total || 0 },
+    lmsPercent: lmsDone, rating: st.exp == null ? null : Number(st.exp), paymentPercent: null,
+    courses: courses, comments: String(comment || '').trim(),
+  };
 }
+// Program Report Kit: Montserrat + logo are loaded once from the assets (they are large), jsPDF from the CDN
 function buildReportPdf(ctx, email, comment) {
-  var lang = ctx.C.cohort.language === 'es' ? 'es' : 'en', L = REPORT_TXT[lang];
-  var D = reportData(ctx, email);
+  var lang = ctx.C.cohort.language === 'es' ? 'es' : 'en';
+  var D = reportData(ctx, email, comment);
   var lib = CFG.jspdfUrl || 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
-  return Promise.all([loadScriptOnce(lib, 'jspdf'), imageData((CFG.assets || ASSETS) + 'adizes-logo-white.png')]).then(function (res) {
-    var jsPDF = res[0].jsPDF, logo = res[1];
-    var doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    var W = 210, X = 16, IW = W - 2 * X;
-    var RED = [212, 14, 20], INK = [14, 14, 16], MUTED = [92, 92, 99], LINE = [228, 226, 220], GOOD = [47, 107, 79], TRACK = [242, 241, 236];   // Adizes tokens
-    var col = function (c) { doc.setTextColor(c[0], c[1], c[2]); };
-    var fill = function (c) { doc.setFillColor(c[0], c[1], c[2]); };
-    var draw = function (c) { doc.setDrawColor(c[0], c[1], c[2]); };
-    // header
-    fill([17, 17, 17]); doc.rect(0, 0, W, 26, 'F'); fill(RED); doc.rect(0, 26, W, 1.6, 'F');
-    if (logo) { try { doc.addImage(logo, 'PNG', X, 7, 34, 11.5); } catch (e) { /* ignore */ } }
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(15); col([255, 255, 255]); doc.text(L.title, W - X, 16, { align: 'right' });
-    // info
-    var y = 38;
-    var info = [[L.participant, D.name], [L.cohort, D.cohort], [L.current, D.current]];
-    info.forEach(function (r, i) {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); col(MUTED); doc.text(r[0].toUpperCase(), X, y + i * 7.5);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); col(INK); doc.text(String(r[1] || '—'), X + 38, y + i * 7.5);
-    });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); col(MUTED); doc.text(L.date.toUpperCase(), W - X - 40, y, { align: 'left' });
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); col(INK); doc.text(fmtDate(today()), W - X, y, { align: 'right' });
-    // journey
-    y = 68; section(L.journey, y); y += 10;
-    var n = D.journey.length, step = n > 1 ? IW / (n - 1) : 0;
-    draw(LINE); doc.setLineWidth(0.6); if (n > 1) doc.line(X, y, X + IW, y);
-    D.journey.forEach(function (j, i) {
-      var cx = X + i * step;
-      if (j.status === 'completed') { fill(INK); doc.circle(cx, y, 2.2, 'F'); }
-      else if (j.status === 'current') { fill([255, 255, 255]); draw(RED); doc.setLineWidth(0.9); doc.circle(cx, y, 2.6, 'FD'); fill(RED); doc.circle(cx, y, 1.1, 'F'); }
-      else { fill([255, 255, 255]); draw([170, 170, 166]); doc.setLineWidth(0.5); doc.circle(cx, y, 2.2, 'FD'); }
-      doc.setFont('helvetica', j.status === 'current' ? 'bold' : 'normal'); doc.setFontSize(7.5); col(j.status === 'upcoming' ? MUTED : INK);
-      doc.text(j.label, cx, y + 7, { align: 'center' });
-    });
-    var ly = y + 13, lx = W / 2 - 42;
-    [[L.completed, 'completed'], [L.currentL, 'current'], [L.upcoming, 'upcoming']].forEach(function (k, i) {
-      var cx = lx + i * 30;
-      if (k[1] === 'completed') { fill(INK); doc.circle(cx, ly - 1, 1.4, 'F'); }
-      else if (k[1] === 'current') { fill([255, 255, 255]); draw(RED); doc.setLineWidth(0.7); doc.circle(cx, ly - 1, 1.6, 'FD'); }
-      else { fill([255, 255, 255]); draw([170, 170, 166]); doc.setLineWidth(0.4); doc.circle(cx, ly - 1, 1.4, 'FD'); }
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); col(MUTED); doc.text(k[0], cx + 3, ly);
-    });
-    // attendance + lms cards
-    y = 101;
-    var cw = (IW - 8) / 2;
-    card(X, y, cw, L.attendance, D.att, D.total ? D.present + ' / ' + D.total + ' ' + L.sessionsAtt : L.none);
-    card(X + cw + 8, y, cw, L.lms, D.lms, '');
-    // rating
-    y = 136; section(L.rating, y); y += 9;
-    if (D.rating != null) {
-      for (var s = 0; s < 5; s++) star(W / 2 - 22 + s * 8, y, 3.1, Math.max(0, Math.min(1, D.rating - s)));
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); col(INK); doc.text(num(D.rating), W / 2 + 22, y + 2, { align: 'left' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); col(MUTED); doc.text(L.ratingNote, W / 2, y + 9, { align: 'center' });
-    } else { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); col(MUTED); doc.text(L.noRating, W / 2, y + 2, { align: 'center' }); }
-    // table
-    y = 163; section(L.byCourse, y); y += 7;
-    var cols = [X, X + 9, X + 84, X + 120, X + IW];   // # | course | attendance | feedback | lms
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); col(MUTED);
-    doc.text('#', cols[0] + 1, y); doc.text(L.course.toUpperCase(), cols[1], y); doc.text(L.attendance, cols[2], y); doc.text(L.feedback.toUpperCase(), cols[3], y); doc.text(L.lms, cols[4], y, { align: 'right' });
-    y += 2.5; draw(LINE); doc.setLineWidth(0.3); doc.line(X, y, X + IW, y);
-    D.courses.forEach(function (c) {
-      y += D.courses.length > 8 ? 6.4 : 7.2;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); col(c.started ? INK : MUTED);
-      doc.text(String(c.n), cols[0] + 1, y); doc.text(doc.splitTextToSize(c.title, cols[2] - cols[1] - 4)[0], cols[1], y);
-      miniBar(cols[2], y, c.started ? c.att : null);
-      if (c.feedback === 'yes') { check(cols[3] + 2, y - 1.2); doc.setFontSize(8); col(GOOD); doc.text(L.submitted, cols[3] + 6, y); }
-      else { doc.setFontSize(8); col(MUTED); doc.text(c.feedback === 'no' ? L.notSubmitted : L.na, cols[3], y); }
-      miniBar(cols[4] - 33, y, c.lms, true);
-      draw([240, 240, 238]); doc.setLineWidth(0.2); doc.line(X, y + 2.6, X + IW, y + 2.6);
-    });
-    // comments
-    if (comment && comment.trim()) {
-      y += 11;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.8);   // splitTextToSize measures with the current font
-      var lines = doc.splitTextToSize(comment.trim(), IW - 10);
-      var hgt = Math.min(lines.length, 12) * 4.3 + 12;
-      if (y + hgt > 286) { doc.addPage(); y = 20; }
-      draw(LINE); doc.setLineWidth(0.3); fill([250, 250, 248]); doc.roundedRect(X, y, IW, hgt, 2, 2, 'FD');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); col(INK); doc.text(L.comments, X + 5, y + 6.5);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.8); col([50, 50, 50]); doc.text(lines.slice(0, 12), X + 5, y + 12);
-    }
-    // footer
-    var pages = doc.getNumberOfPages();
-    for (var p = 1; p <= pages; p++) {
-      doc.setPage(p); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); col(MUTED);
-      doc.text('Adizes Institute · Adizes Executive Program', X, 290); doc.text(p + ' / ' + pages, W - X, 290, { align: 'right' });
-    }
-    return { doc: doc, filename: (lang === 'es' ? 'Reporte de avance - ' : 'Progress report - ') + D.name + '.pdf' };
-
-    function section(label, yy) {
-      fill([17, 17, 17]); doc.rect(X, yy - 4.6, IW, 6.6, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); col([255, 255, 255]); doc.text(label, W / 2, yy - 0.3, { align: 'center' });
-    }
-    function card(x, yy, w, label, v, sub) {
-      draw(LINE); doc.setLineWidth(0.3); doc.roundedRect(x, yy, w, 24, 2, 2, 'S');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); col(MUTED); doc.text(label, x + 5, yy + 7);
-      doc.setFontSize(15); col(v == null ? MUTED : (v >= 0.75 ? GOOD : v >= 0.4 ? [138, 90, 0] : RED)); doc.text(v == null ? '—' : Math.round(v * 100) + '%', x + w - 5, yy + 8, { align: 'right' });
-      fill(TRACK); doc.roundedRect(x + 5, yy + 12, w - 10, 3.4, 1.2, 1.2, 'F');
-      if (v) { fill(v >= 0.75 ? GOOD : v >= 0.4 ? [227, 160, 8] : RED); doc.roundedRect(x + 5, yy + 12, Math.max(2.4, (w - 10) * Math.min(1, v)), 3.4, 1.2, 1.2, 'F'); }
-      if (sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); col(MUTED); doc.text(sub, x + 5, yy + 21); }
-    }
-    function miniBar(x, yy, v, rightPct) {
-      if (v == null) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); col(MUTED); doc.text('—', x, yy); return; }
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); col(INK);
-      doc.text(Math.round(v * 100) + '%', x, yy);
-      fill(TRACK); doc.rect(x + 11, yy - 2.6, 22, 2.6, 'F');
-      fill(v >= 0.75 ? GOOD : v >= 0.4 ? [227, 160, 8] : RED); if (v > 0) doc.rect(x + 11, yy - 2.6, 22 * Math.min(1, v), 2.6, 'F');
-    }
-    function check(x, yy) { draw(GOOD); doc.setLineWidth(0.7); doc.line(x - 1.4, yy, x - 0.3, yy + 1.1); doc.line(x - 0.3, yy + 1.1, x + 1.6, yy - 1.4); }
-    function star(cx, cy, r, f) {
-      var pts = []; for (var k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; pts.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); }
-      var poly = function (style) { var segs = pts.slice(1).map(function (p, i) { return [p[0] - pts[i][0], p[1] - pts[i][1]]; }); doc.lines(segs, pts[0][0], pts[0][1], [1, 1], style, true); };
-      fill(TRACK); draw(TRACK); poly('F');
-      if (f > 0) { fill([227, 160, 8]); draw([227, 160, 8]); if (f >= 0.99) poly('F'); else { doc.saveGraphicsState(); doc.rect(cx - r, cy - r, 2 * r * f, 2 * r, null); doc.clip(); doc.discardPath(); poly('F'); doc.restoreGraphicsState(); } }
-    }
+  return Promise.all([loadScriptOnce(lib, 'jspdf'), loadScriptOnce((CFG.assets || ASSETS) + 'report/adizes-report-assets.js', 'ADIZES_REPORT_ASSETS')]).then(function (res) {
+    if (!res[0] || !res[1]) throw new Error('Could not load the report design files');
+    // Version A (no payment status yet: payments are not tracked in the platform)
+    var doc = window.AdizesReport.generate(res[0].jsPDF, D, { showPayment: false, lang: lang });
+    return { doc: doc, filename: (lang === 'es' ? 'Reporte de avance - ' : 'Progress report - ') + D.participant + '.pdf' };
   });
 }
 function reportModal(ctx, email) {

@@ -136,6 +136,7 @@ Los textos se editan sin tocar código en **Settings → Email templates** (ingl
 - **Agregar a mano:** solo nombre y correo. No se manda ningún correo.
 - **Goals & intentions:** se manda desde el panel del learner (pestaña Profile) cuando la PM lo decida.
 - **Reporte de avance (PDF):** en el panel del learner, **Progress report (PDF)**. Se puede descargar, ver o mandar por correo con asunto y texto editables. Se genera con los datos del día.
+- **Diseño del reporte PDF:** es el *Program Report Kit* que hizo el equipo del programa (Montserrat, azul marino, dorado y verde por fase, tarjetas de mínimos para el certificado). Vive en `src/report.js` y sus archivos pesados (logo y fuentes) en `assets/report/`, que solo se descargan la primera vez que alguien genera un reporte. Las fases y los mínimos (70 % de asistencia, 80 % de LMS) se cambian al inicio de `src/report.js`. Funciona en inglés y en español, según el idioma del cohort. La versión con estado de pagos (Version B) ya está en el código, pero no se usa hasta que la plataforma tenga los pagos.
 - **Mover de cohort:** abre al learner y entra a **Program**. Su historial se conserva.
 - **Dar de baja:** cambia su estatus a *Dropped Out* e indica la fecha. Su asistencia cuenta en las sesiones anteriores a esa fecha y deja de contar después. Ya no entra en el % general del cohort.
 
